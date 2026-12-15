@@ -1,0 +1,67 @@
+:root{--ivy:#14532d;--ivy2:#1e6b3c;--ink:#1a1a1a;--mute:#666;--line:#d6d6d6;--stripe:#f6f7f5;--hi:#fff6d6;--link:#0b5394}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 Verdana,Geneva,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#fff}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+header{background:var(--ivy);color:#fff}
+header .bar{display:flex;align-items:center;gap:20px;padding:10px 18px;max-width:1400px;margin:auto}
+.brand{color:#fff;font:600 20px/1 Georgia,serif;letter-spacing:.2px}.brand:hover{text-decoration:none}
+.brand b{font-weight:700;color:#cfe8c9}
+.mark{display:inline-block;background:#fff;color:var(--ivy);font:700 13px/26px Georgia,serif;width:30px;text-align:center;border-radius:3px;margin-right:6px}
+.search{position:relative;flex:1;max-width:480px}
+#q{width:100%;padding:7px 10px;border:0;border-radius:3px;font-size:14px}
+#qres{position:absolute;z-index:20;left:0;right:0;top:34px;margin:0;padding:0;list-style:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 10px rgba(0,0,0,.15)}
+#qres:empty{display:none}#qres li a{display:block;padding:6px 10px;color:var(--ink)}#qres li a small{color:var(--mute)}
+#qres li a:hover,#qres li.sel a{background:#eef5ec;text-decoration:none}
+nav{background:var(--ivy2);padding:0 18px;display:flex;flex-wrap:wrap;max-width:none}
+nav a{color:#fff;padding:7px 12px;font-weight:bold;font-size:12px}nav a:hover{background:rgba(255,255,255,.12);text-decoration:none}
+main{max-width:1400px;margin:auto;padding:10px 18px 30px}
+.crumbs{font-size:11px;color:var(--mute);margin:4px 0 10px}
+h1{font:700 24px/1.2 Georgia,serif;margin:6px 0 4px}.sub{color:var(--mute);margin:0 0 8px}
+h2{font-size:15px;margin:0}h2.grid-title{margin:22px 0 8px;font:700 17px Georgia,serif;border-bottom:2px solid var(--ivy);padding-bottom:3px}
+.meta{border-left:5px solid var(--ivy);background:#fafaf7;padding:8px 14px;margin:10px 0 14px;max-width:900px}
+.meta p{margin:3px 0}.champ{color:#8a6d00}
+.links{margin:6px 0}
+.summary{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);margin:10px 0 18px;max-width:900px}
+.summary .lbl{background:var(--ivy);color:#fff;font-weight:bold;padding:10px 12px;writing-mode:horizontal-tb;display:flex;align-items:center}
+.summary div{padding:6px 14px;text-align:center;border-left:1px solid var(--line)}
+.summary b{display:block;font-size:11px;color:var(--mute)}.summary span{font-size:17px;font-weight:bold}
+.table-wrap{margin:18px 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--ivy);padding-bottom:3px;margin-bottom:4px}
+.section-head h2{font:700 16px Georgia,serif}
+.tools button{font-size:11px;background:none;border:0;color:var(--link);cursor:pointer;padding:0 0 0 10px}
+.tools button:hover{text-decoration:underline}
+.scroll{overflow-x:auto}
+table.stats{border-collapse:collapse;font-size:12px;white-space:nowrap}
+table.stats th,table.stats td{padding:3px 6px;text-align:right;border-bottom:1px solid #ececec}
+table.stats thead th{background:#eceee9;border-bottom:1px solid #999;position:sticky;top:0;font-weight:bold;cursor:default}
+table.stats.sortable thead th{cursor:pointer}table.stats.sortable thead th:hover{background:#dfe5da}
+th.sort-desc::after{content:" ▼";font-size:9px}th.sort-asc::after{content:" ▲";font-size:9px}
+table.stats th[data-tip]{position:relative}
+table.stats th[data-tip]:hover::before{content:attr(data-tip);position:absolute;top:100%;left:0;z-index:30;background:#222;color:#fff;font-weight:normal;padding:4px 7px;border-radius:3px;white-space:normal;width:max-content;max-width:260px;text-align:left}
+table.stats td[data-stat$="_l"],table.stats td.left,table.stats th.left,table.stats td[data-stat=player],table.stats td[data-stat=team],table.stats td[data-stat=who],table.stats td[data-stat=opp],table.stats td[data-stat=school]{text-align:left}
+table.stats tbody tr:nth-child(even){background:var(--stripe)}
+table.stats tbody tr:hover{background:#eaf3e6}
+table.stats tfoot td{font-weight:bold;border-top:1px solid #999;background:#f2f2ee}
+table.stats td.leader{font-weight:bold}
+table.stats tr.champ-row{background:var(--hi)!important}
+table.stats tr.thead td{background:#eceee9;font-weight:bold;text-align:left}
+table.stats tr.nobox td{color:#888}
+.note{font-size:11px;color:var(--mute);margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.leader-box{border:1px solid var(--line);padding:6px 10px 8px}
+.leader-box h4{margin:0 0 4px;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.leader-box ol{list-style:none;margin:0;padding:0}.leader-box li{display:flex;gap:5px;padding:1px 0;font-size:12px}
+.leader-box .lr{color:var(--mute);width:22px}.leader-box small{color:var(--mute)}.leader-box .lv{margin-left:auto;font-weight:bold}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:2px 7px;margin:2px;font-size:12px;background:#fafafa}
+.letters a,.letters span{display:inline-block;padding:3px 7px;font-weight:bold;font-size:15px}.letters span{color:#bbb}
+.plist p{margin:2px 0}.plist small{color:var(--mute)}
+.inline{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px 20px;font-size:15px}
+.hero{padding:10px 0 4px}.hero h1{font-size:28px}
+.day{font:700 14px Georgia,serif;margin:18px 0 6px;border-bottom:1px solid var(--line)}
+.scores{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.game{border:1px solid var(--line);padding:6px 8px}.game table{width:100%;border-collapse:collapse}
+.game td{padding:2px 0;color:#777}.game tr.winner td{color:var(--ink);font-weight:bold}.game td.r{text-align:right}
+.game .final{font-size:11px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:11px;padding:14px 18px;max-width:1400px;margin:auto}
+#csvbox{position:fixed;inset:10% 15%;background:#fff;border:1px solid #999;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:50;display:flex;flex-direction:column;padding:10px}
+#csvbox textarea{flex:1;font:12px monospace}#csvbox div{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
