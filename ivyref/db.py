@@ -12,6 +12,11 @@ from .api import RAW, ROOT
 
 DB = ROOT / "data" / "ivyref.db"
 
+# Source-data fixes. The API files Penn's 1955-56 to 1994-95 Ivy games under "Penn State (Beaver)"
+# (id 1353): 14 games a season, every one against an Ivy school. Remap them to Penn (227), but only
+# when the opponent is an Ivy school, so a genuine Penn State-Beaver game is never touched.
+TEAM_ID_FIXES = {1353: (227, "Pennsylvania")}
+
 SCHEMA = """
 CREATE TABLE teams (
   team_id INTEGER PRIMARY KEY, school TEXT, mascot TEXT, abbreviation TEXT,
@@ -195,8 +200,15 @@ def build():
             insert(con, "team_seasons", dict(team_id=tid, season=season, conference="Ivy"))
 
     # ---- games ----
+    fixed = 0
     for _, rows in raw_files("games"):
         for x in rows:
+            for side, other in (("home", "away"), ("away", "home")):
+                fix = TEAM_ID_FIXES.get(x.get(f"{side}TeamId"))
+                if fix and x.get(f"{other}TeamId") in ivy_ids:
+                    x[f"{side}TeamId"], x[f"{side}Team"] = fix
+                    x[f"{side}Conference"] = "Ivy"
+                    fixed += 1
             ensure_team(x.get("homeTeamId"), x.get("homeTeam"))
             ensure_team(x.get("awayTeamId"), x.get("awayTeam"))
             insert(con, "games", dict(
@@ -212,6 +224,10 @@ def build():
                 away_seed=num(x.get("awaySeed")), away_pts=num(x.get("awayPoints")),
                 away_periods=json.dumps(x.get("awayPeriodPoints") or []),
                 venue=x.get("venue"), city=x.get("city"), state=x.get("state")))
+
+    print(f"  remapped {fixed} games via TEAM_ID_FIXES")
+    con.execute("DELETE FROM teams WHERE team_id IN (%s) AND team_id NOT IN "
+                "(SELECT home_id FROM games UNION SELECT away_id FROM games)" % ",".join(map(str, TEAM_ID_FIXES)))
 
     # ---- team box scores ----
     for _, rows in raw_files("games_teams"):

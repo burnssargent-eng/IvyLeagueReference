@@ -65,3 +65,4 @@ table.stats tr.nobox td{color:#888}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:11px;padding:14px 18px;max-width:1400px;margin:auto}
 #csvbox{position:fixed;inset:10% 15%;background:#fff;border:1px solid #999;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:50;display:flex;flex-direction:column;padding:10px}
 #csvbox textarea{flex:1;font:12px monospace}#csvbox div{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.partial{color:#8a5a00;font-size:11px}

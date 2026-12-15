@@ -3,8 +3,8 @@
 A personal, static stats site for Ivy League men's basketball: players, schools,
 seasons, box scores, leaders, head-to-head records, AP polls and NBA draft picks.
 
-Data: CollegeBasketballData.com API (free key). Player box scores run from 2002-03 on;
-earlier seasons have team results, ratings and polls only.
+Data: CollegeBasketballData.com API (free key). Player stats run from 2004-05 on (the API has none before that);
+earlier seasons have team results, ratings and polls only. 2020-21 was canceled (COVID).
 
 ## Setup
 1. Get a free key at https://collegebasketballdata.com/key

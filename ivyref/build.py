@@ -23,6 +23,11 @@ HERE = Path(__file__).resolve().parent
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True)
 BASE = ENV.get_template("base.html")
 BUILT = dt.date.today().isoformat()
+PLAYER_SPAN = ""  # set in main() from the data, e.g. "2004-05 onward"
+FULL_SCHEDULE_ERA = 2003  # before this the source is missing some non-conference games
+PARTIAL = ("Overall record may be incomplete: the data source is missing some non-conference games "
+           "before 2002-03. Ivy League records are complete.")
+SEASON_NOTES = {2021: "The Ivy League canceled the 2020-21 season because of the COVID-19 pandemic. No games were played."}
 
 # ---------------------------------------------------------------- helpers
 
@@ -35,7 +40,8 @@ def write(path, title, body, crumbs=None):
     if path.endswith("/"):
         p = p / "index.html"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(BASE.render(title=title, body=Markup(body), crumbs=crumbs or [], built=BUILT))
+    p.write_text(BASE.render(title=title, body=Markup(body), crumbs=crumbs or [], built=BUILT,
+                                 player_span=PLAYER_SPAN))
 
 
 def h1(title, sub=""):
@@ -202,6 +208,17 @@ class Data:
                 r["pf"] += gm[f"{side}_pts"]
                 r["pa"] += gm[f"{opp}_pts"]
         self.records = rec
+        # a season is in progress while any of its games is not final
+        # Only the latest season can be in progress; older seasons keep stale "scheduled" rows
+        # for games that were never played.
+        self.in_progress = {}
+        latest = max((g["season"] for g in self.games.values()), default=None)
+        if any(g["season"] == latest and (g["status"] or "").lower() in ("scheduled", "in_progress")
+               for g in self.games.values()):
+            self.in_progress[latest] = None
+        for s in list(self.in_progress):
+            done = [g["date"] for g in self.games.values() if g["season"] == s and self.final(g)]
+            self.in_progress[s] = max(done) if done else None
         # conference finish & champions
         self.conf_rank = {}
         self.champions = defaultdict(list)
@@ -212,8 +229,10 @@ class Data:
                 p = wl_pct(rec[(t, s)]["cw"], rec[(t, s)]["cl"]) or 0
                 better = sum(1 for o in rows if (wl_pct(rec[(o, s)]["cw"], rec[(o, s)]["cl"]) or 0) > p)
                 self.conf_rank[(t, s)] = better + 1
-                if better == 0 and rec[(t, s)]["cw"] + rec[(t, s)]["cl"] > 0:
+                if better == 0 and rec[(t, s)]["cw"] + rec[(t, s)]["cl"] > 0 and s not in self.in_progress:
                     self.champions[s].append(t)
+                if rec[(t, s)]["cw"] + rec[(t, s)]["cl"] == 0:
+                    self.conf_rank[(t, s)] = None
 
     def postseason_text(self, tid, s):
         out = []
@@ -599,11 +618,12 @@ def team_season_page(d, tid, s):
     nav = links_row(pn)
 
     lines = [f"<strong>Record:</strong> {rec.get('w', 0)}-{rec.get('l', 0)} "
-             f"({S.fpct(wl_pct(rec.get('w', 0), rec.get('l', 0)))} W-L%)"]
+             f"({S.fpct(wl_pct(rec.get('w', 0), rec.get('l', 0)))} W-L%)"
+             + (f" <small class='partial'>{PARTIAL}</small>" if s < FULL_SCHEDULE_ERA else "")]
     if d.is_ivy(tid, s):
         champ = " &nbsp;<b class='champ'>Ivy League Champions</b>" if tid in d.champions.get(s, []) else ""
         lines.append(f"<strong>Ivy League:</strong> {rec.get('cw', 0)}-{rec.get('cl', 0)}, "
-                     f"{ordinal(d.conf_rank.get((tid, s)))} place "
+                     f"{ordinal(d.conf_rank.get((tid, s))) + ' place' if d.conf_rank.get((tid, s)) else 'no games yet'} "
                      f"(<a href='/seasons/{s}.html'>{label(s)} Ivy League</a>){champ}")
     lines.append(f"<strong>Home:</strong> {rec.get('hw', 0)}-{rec.get('hl', 0)} &nbsp; "
                  f"<strong>Away:</strong> {rec.get('aw', 0)}-{rec.get('al', 0)} &nbsp; "
@@ -629,6 +649,8 @@ def team_season_page(d, tid, s):
     if t.get("venue"):
         lines.append(f"<strong>Arena:</strong> {escape(t['venue'])}")
 
+    if s in d.in_progress:
+        lines.insert(0, f"<em>Season in progress: stats through {fmt_date(d.in_progress[s]) or 'the first game'}.</em>")
     body = h1(f"{label(s)} {t['school']} {t.get('mascot') or ''} Roster and Stats") + nav + meta_box(lines, t.get("color"))
 
     # roster
@@ -721,9 +743,10 @@ def build_schools(d):
             rows.append(dict(
                 season=(label(s), f"/schools/{t['slug']}/{s}.html"),
                 conf=("Ivy", f"/seasons/{s}.html") if d.is_ivy(tid, s) else "",
-                w=rec.get("w", 0), l=rec.get("l", 0), pct=wl_pct(rec.get("w", 0), rec.get("l", 0)),
+                w=(rec.get("w", 0), None, f"{rec.get('w', 0)}†" if s < FULL_SCHEDULE_ERA else None),
+                l=rec.get("l", 0), pct=wl_pct(rec.get("w", 0), rec.get("l", 0)),
                 cw=rec.get("cw", 0), cl=rec.get("cl", 0), cpct=wl_pct(rec.get("cw", 0), rec.get("cl", 0)),
-                fin=(ordinal(d.conf_rank.get((tid, s))) + ("*" if champ else "")) if d.is_ivy(tid, s) else "",
+                fin=(ordinal(d.conf_rank.get((tid, s))) + ("*" if champ else "")) if d.conf_rank.get((tid, s)) else "",
                 srs=ts.get("srs"), elo=ts.get("elo"), adj=ts.get("adj_net"),
                 pre=ps.get("pre"), high=ps.get("high"), fin_ap=ps.get("final"),
                 post=d.postseason_text(tid, s),
@@ -732,7 +755,8 @@ def build_schools(d):
         body = h1(f"{t['school']} {t.get('mascot') or ''} Men's Basketball") + meta_box([
             f"<strong>Seasons:</strong> {len(seasons)} ({label(seasons[0])}"
             f"{'' if len(seasons) == 1 else ' to ' + label(seasons[-1])})",
-            f"<strong>Record:</strong> {W}-{L}, {S.fpct(wl_pct(W, L))} W-L%",
+            f"<strong>Record:</strong> {W}-{L}, {S.fpct(wl_pct(W, L))} W-L%"
+            + (" <small class='partial'>(incomplete before 2002-03)</small>" if seasons[0] < FULL_SCHEDULE_ERA else ""),
             f"<strong>Ivy League record:</strong> {CW}-{CL}, {S.fpct(wl_pct(CW, CL))} W-L%",
             f"<strong>Ivy League titles (outright or shared):</strong> {titles}",
             f"<strong>NCAA Tournament appearances:</strong> {ncaa} &nbsp; <strong>Seasons in AP poll:</strong> {ranked}",
@@ -748,7 +772,8 @@ def build_schools(d):
             Col("pre", "AP Pre", "int", "Preseason AP rank"), Col("high", "AP High", "int", "Highest AP rank"),
             Col("fin_ap", "AP Final", "int", "Final AP rank"), Col("post", "Postseason", "str", "", "left"),
             Col("top", "Leading Scorer", "str", "Points per game", "left")], rows,
-            note="Highlighted rows: Ivy League champion (outright or shared, by regular-season conference record).")
+            note="Highlighted rows: Ivy League champion (outright or shared, by regular-season conference record). "
+                 "† " + PARTIAL)
         write(f"/schools/{t['slug']}/", f"{t['school']} Men's Basketball", body,
               [("Home", "/"), ("Schools", "/schools/"), (t["school"], None)])
         school_players_page(d, tid)
@@ -932,7 +957,8 @@ def game_boxes(d, games, n):
 def build_leaders(d):
     ivy_rows = [r for r in d.pseasons if d.is_ivy(r["team_id"], r["season"])]
     ivy_games = [g for g in d.pgames if d.is_ivy(g["team_id"], g["season"])]
-    span = f"{label(min(d.box_seasons))} to {label(max(d.box_seasons))}" if d.box_seasons else ""
+    ps_seasons = sorted({r["season"] for r in d.pseasons})
+    span = f"{label(ps_seasons[0])} to {label(ps_seasons[-1])}" if ps_seasons else ""
     body = h1("Ivy League Leaders and Records",
               f"Player statistics in this database cover {span}. Records before then are not included.")
     body += ('<p class="note">Qualifiers: per-game career leaders need 50 games, single-season 15 games. '
@@ -995,7 +1021,8 @@ def standings_rows(d, s):
         champ = tid in d.champions.get(s, [])
         rows.append(dict(team=(d.teams[tid]["school"] + ("*" if champ else ""), d.team_url(tid, s)),
                          cw=rec.get("cw", 0), cl=rec.get("cl", 0), cpct=wl_pct(rec.get("cw", 0), rec.get("cl", 0)),
-                         w=rec.get("w", 0), l=rec.get("l", 0), pct=wl_pct(rec.get("w", 0), rec.get("l", 0)),
+                         w=(rec.get("w", 0), None, f"{rec.get('w', 0)}†" if s < FULL_SCHEDULE_ERA else None),
+                l=rec.get("l", 0), pct=wl_pct(rec.get("w", 0), rec.get("l", 0)),
                          pf=S.div(rec.get("pf"), g_), pa=S.div(rec.get("pa"), g_),
                          srs=ts.get("srs"), elo=ts.get("elo"), adj=ts.get("adj_net"),
                          pre=ps.get("pre"), high=ps.get("high"), fin=ps.get("final"),
@@ -1048,13 +1075,23 @@ def build_seasons(d):
                          ("Box scores", f"/boxscores/{s}.html")] +
                         ([(f"{label(next_s)} ▶", f"/seasons/{next_s}.html")] if next_s else []))
         lines = [f"<strong>Regular season champion:</strong> {escape(', '.join(champs) or '-')}"]
+        if s in d.in_progress:
+            lines = [f"<em>Season in progress: results through {fmt_date(d.in_progress[s]) or 'the first game'}.</em>"]
         if t_champ:
             lines.append(f"<strong>Ivy League Tournament champion:</strong> {escape(d.teams[t_champ]['school'])}")
         for lab, v in top.items():
             lines.append(f"<strong>{lab} leader:</strong> <a href='{v[1]}'>{escape(v[0])}</a> ({v[2]:.1f})")
-        body = h1(f"{label(s)} Ivy League Men's Basketball") + nav + meta_box(lines)
+        body = h1(f"{label(s)} Ivy League Men's Basketball") + nav
+        if s in SEASON_NOTES:
+            body += meta_box([escape(SEASON_NOTES[s])])
+            write(f"/seasons/{s}.html", f"{label(s)} Ivy League Season", body,
+                  [("Home", "/"), ("Seasons", "/seasons/"), (label(s), None)])
+            idx[-1]["champ"] = "Season canceled"
+            continue
+        body += meta_box(lines)
         body += table("standings", "Standings", STAND_COLS, st,
-                      note="Conference record is regular-season Ivy League games only.")
+                      note="Conference record is regular-season Ivy League games only."
+                           + (" " + PARTIAL if s < FULL_SCHEDULE_ERA else ""))
 
         # team stats
         tstats, ostats, adv = [], [], []
@@ -1359,6 +1396,9 @@ def main():
     for f in (HERE / "static").iterdir():
         shutil.copy(f, OUT / "static" / f.name)
     d = Data()
+    global PLAYER_SPAN
+    ps_seasons = sorted({r["season"] for r in d.pseasons})
+    PLAYER_SPAN = f"{label(ps_seasons[0])} onward" if ps_seasons else "no seasons yet"
     search = []
     print("players…"); search += build_players(d)
     print("schools…"); search += build_schools(d)
