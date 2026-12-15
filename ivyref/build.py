@@ -382,7 +382,8 @@ def build_players(d):
             gl = d.pg_by_player.get(p["player_id"], [])
             seasons = sorted({x["season"] for x in gl})
             teams = list(dict.fromkeys(x["team_id"] for x in gl if d.is_ivy(x["team_id"], x["season"])))
-        yrs = f"{label(seasons[0])} to {label(seasons[-1])}" if seasons else ""
+        yrs = "" if not seasons else label(seasons[0]) if len(seasons) == 1 else \
+            f"{label(seasons[0])} to {label(seasons[-1])}"
         school_names = ", ".join(d.teams[t]["school"] for t in teams if t in d.teams)
         p["_seasons"], p["_teams"], p["_yrs"] = seasons, teams, yrs
         url = d.player_url(p["player_id"])
@@ -729,7 +730,8 @@ def build_schools(d):
                 top=(f"{top['name']} ({S.div(top['pts'], top['g']):.1f})", d.player_url(top["player_id"])) if top and top["g"] else "",
                 _cls="champ-row" if champ else ""))
         body = h1(f"{t['school']} {t.get('mascot') or ''} Men's Basketball") + meta_box([
-            f"<strong>Seasons:</strong> {len(seasons)} ({label(seasons[0])} to {label(seasons[-1])})",
+            f"<strong>Seasons:</strong> {len(seasons)} ({label(seasons[0])}"
+            f"{'' if len(seasons) == 1 else ' to ' + label(seasons[-1])})",
             f"<strong>Record:</strong> {W}-{L}, {S.fpct(wl_pct(W, L))} W-L%",
             f"<strong>Ivy League record:</strong> {CW}-{CL}, {S.fpct(wl_pct(CW, CL))} W-L%",
             f"<strong>Ivy League titles (outright or shared):</strong> {titles}",
