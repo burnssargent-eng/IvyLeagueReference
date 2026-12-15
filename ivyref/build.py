@@ -163,9 +163,13 @@ class Data:
             (gm["home_pts"] or gm["away_pts"]) and (gm["status"] in (None, "final", "Final", "STATUS_FINAL"))
 
     def is_conf_tourney(self, gm):
+        # The API files the Ivy tournament as regular season with no tournament name; it is only
+        # marked by gameType TRNMNT between two Ivy schools, and by the game notes.
         t = (gm["tournament"] or "").lower()
-        return "ivy" in t or (gm["season_type"] == "postseason" and not t and
-                              self.is_ivy(gm["home_id"], gm["season"]) and self.is_ivy(gm["away_id"], gm["season"]))
+        notes = (gm["notes"] or "").lower()
+        both = self.is_ivy(gm["home_id"], gm["season"]) and self.is_ivy(gm["away_id"], gm["season"])
+        return "ivy" in t or "ivy league tournament" in notes or (
+            both and not t and (gm["game_type"] == "TRNMNT" or gm["season_type"] == "postseason"))
 
     # -------- records, standings, postseason
     def compute_records(self):
@@ -192,7 +196,7 @@ class Data:
                 both_ivy = self.is_ivy(tid, s) and self.is_ivy(oid, s)
                 if both_ivy and gm["season_type"] != "postseason" and not self.is_conf_tourney(gm):
                     r["cw" if won else "cl"] += 1
-                if gm["tournament"] or gm["season_type"] == "postseason":
+                if gm["tournament"] or gm["season_type"] == "postseason" or self.is_conf_tourney(gm):
                     name = "Ivy Tournament" if self.is_conf_tourney(gm) else (gm["tournament"] or "Postseason")
                     self.post[(tid, s)][name][0 if won else 1] += 1
                 r["pf"] += gm[f"{side}_pts"]
@@ -613,7 +617,7 @@ def team_season_page(d, tid, s):
         rl.append(f"<strong>Elo:</strong> {ts['elo']:.0f}")
     if ts.get("adj_net") is not None:
         rl.append(f"<strong>Adj. eff.:</strong> {ts['adj_ortg']:.1f} O / {ts['adj_drtg']:.1f} D "
-                  f"({ts['adj_net']:+.1f}, #{ts['adj_rank'] or '?'} nationally)")
+                  f"({ts['adj_net']:+.1f}, {ordinal(ts['adj_rank']) + ' in Ivy' if ts['adj_rank'] else ''})")
     if rl:
         lines.append(" &nbsp; ".join(rl))
     if ps:
@@ -1089,7 +1093,8 @@ def build_seasons(d):
                                                      for c in top5], fmt))
             body += "<h2 class='grid-title'>League Leaders</h2>" + grid(boxes)
 
-        post = [gm for gm in d.games.values() if gm["season"] == s and (gm["tournament"] or gm["season_type"] == "postseason")
+        post = [gm for gm in d.games.values() if gm["season"] == s and (gm["tournament"] or gm["season_type"] == "postseason"
+                                                                      or d.is_conf_tourney(gm))
                 and (d.is_ivy(gm["home_id"], s) or d.is_ivy(gm["away_id"], s))]
         if post:
             pr = []
@@ -1206,7 +1211,7 @@ def boxscore_page(d, gm):
         for i, v in enumerate(periods):
             r[f"p{i}"] = v
         lines.append(r)
-    title = f"{gm['away_name']} {gm['away_pts'] if gm['away_pts'] is not None else ''} @ " \
+    title = f"{gm['away_name']} {gm['away_pts'] if gm['away_pts'] is not None else ''} {'vs.' if gm['neutral'] else '@'} " \
             f"{gm['home_name']} {gm['home_pts'] if gm['home_pts'] is not None else ''}"
     meta = [f"<strong>{escape(nice_date(gm['date']))}</strong>",
             escape(", ".join(x for x in [gm["venue"], gm["city"], gm["state"]] if x)),
@@ -1287,12 +1292,13 @@ def build_polls(d):
         weekly[p["season"]].append(p)
     for s in sorted(weekly, reverse=True):
         wr = [dict(week=(p["season_type"] or "")[:4].title() + f" wk {p['week']}", date=fmt_date(p["poll_date"]),
-                   poll=(p["poll_type"] or "").upper(), team=d.team_link(p["team_id"], s), rank=p["rank"],
+                   poll=p["poll_type"] or "", team=d.team_link(p["team_id"], s),
+                   rank=p["rank"] if p["rank"] else ("RV", None, "RV"),
                    pts=p["points"], fpv=p["first_place"])
               for p in sorted(weekly[s], key=lambda p: (p["poll_type"] or "", p["season_type"] != "preseason", p["week"] or 0))]
         body += table(f"polls_{s}", f"{label(s)} Weekly Rankings", [
             Col("week", "Week", "str", ""), Col("date", "Date", "str", ""), Col("poll", "Poll", "str", ""),
-            Col("team", "School", "str", "", "left"), C("rank:Rank"), C("pts:Points"),
+            Col("team", "School", "str", "", "left"), Col("rank", "Rank", "int", "RV = receiving votes"), C("pts:Points"),
             Col("fpv", "1st", "int", "First-place votes")], wr)
     write("/polls/", "Ivy League Poll History", body, [("Home", "/"), ("Polls", None)])
 

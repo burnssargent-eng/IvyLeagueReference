@@ -15,6 +15,7 @@ GLOSSARY = {
     "TS%": "True shooting %: PTS / (2 * (FGA + 0.44 * FTA))",
     "eFG%": "Effective FG%: (FG + 0.5 * 3P) / FGA", "3PAr": "3-point attempt rate: 3PA / FGA",
     "FTr": "Free throw rate: FTA / FGA", "ORB%": "Offensive rebound percentage",
+    "ORB/TRB": "Share of the player's rebounds that were offensive",
     "USG%": "Usage percentage: share of team possessions used while on the floor",
     "AST/TO": "Assist-to-turnover ratio",
     "ORtg": "Offensive rating: points produced per 100 possessions",
@@ -148,7 +149,7 @@ def shoot_cols(decimal):
 
 ADV = [C(x) for x in (
     "ts:TS%:pct", "efg:eFG%:pct", "fg3a_rate:3PAr:pct", "fta_rate:FTr:pct",
-    "orb_pct:ORB%:pct100", "usg:USG%:pct100", "ast_tov:AST/TO:2", "ortg:ORtg:1", "drtg:DRtg:1",
+    "orb_pct:ORB/TRB:pct100", "usg:USG%:pct100", "ast_tov:AST/TO:2", "ortg:ORtg:1", "drtg:DRtg:1",
     "netrtg:NetRtg:1", "porpag:PORPAG:1", "ows:OWS:1", "dws:DWS:1", "ws:WS:1", "ws40:WS/40:3")]
 
 

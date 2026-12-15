@@ -111,6 +111,12 @@ def num(v):
         return None
 
 
+def frac(v):
+    """API rate stats on a 0-100 scale -> fraction."""
+    v = num(v)
+    return None if v is None else v / 100
+
+
 def parse_height(h):
     """Heights may be inches (int) or strings like 6-7 / 6' 7\"."""
     if h is None:
@@ -224,11 +230,11 @@ def build():
                            poss=num(d.get("possessions")), pts=num(g(d, "points", "total")),
                            **box_cols(d),
                            tov=num(g(d, "turnovers", "total")), pf=num(g(d, "fouls", "total")),
-                           ortg=num(d.get("rating")), ts=num(d.get("trueShooting")),
-                           efg=num(g(d, "fourFactors", "effectiveFieldGoalPct")),
-                           tov_pct=num(g(d, "fourFactors", "turnoverRatio")),
-                           orb_pct=num(g(d, "fourFactors", "offensiveReboundPct")),
-                           ft_rate=num(g(d, "fourFactors", "freeThrowRate")),
+                           ortg=num(d.get("rating")), ts=frac(d.get("trueShooting")),
+                           efg=frac(g(d, "fourFactors", "effectiveFieldGoalPct")),
+                           tov_pct=frac(g(d, "fourFactors", "turnoverRatio")),
+                           orb_pct=frac(g(d, "fourFactors", "offensiveReboundPct")),
+                           ft_rate=frac(g(d, "fourFactors", "freeThrowRate")),
                            paint_pts=num(g(d, "points", "inPaint")), fb_pts=num(g(d, "points", "fastBreak")),
                            pts_off_tov=num(g(d, "points", "offTurnovers")),
                            largest_lead=num(g(d, "points", "largestLead")))
@@ -315,9 +321,9 @@ def build():
                 **box_cols(x), tov=num(x.get("turnovers")), pf=num(x.get("fouls")),
                 usg=num(x.get("usage")), ortg=num(x.get("offensiveRating")),
                 drtg=num(x.get("defensiveRating")), netrtg=num(x.get("netRating")),
-                porpag=num(x.get("PORPAG")), efg=num(x.get("effectiveFieldGoalPct")),
+                porpag=num(x.get("PORPAG")), efg=frac(x.get("effectiveFieldGoalPct")),
                 ts=num(x.get("trueShootingPct")), ast_tov=num(x.get("assistsTurnoverRatio")),
-                ft_rate=num(x.get("freeThrowRate")), orb_pct=num(x.get("offensiveReboundPct")),
+                ft_rate=frac(x.get("freeThrowRate")), orb_pct=frac(x.get("offensiveReboundPct")),
                 ows=num(ws.get("offensive")), dws=num(ws.get("defensive")),
                 ws=num(ws.get("total")), ws40=num(ws.get("totalPer40"))))
 
@@ -336,8 +342,8 @@ def build():
                     mp=num(p.get("minutes")), pts=num(p.get("points")), **box_cols(p),
                     tov=num(p.get("turnovers")), pf=num(p.get("fouls")), gmsc=num(p.get("gameScore")),
                     ortg=num(p.get("offensiveRating")), drtg=num(p.get("defensiveRating")),
-                    usg=num(p.get("usage")), ts=num(p.get("trueShootingPct")),
-                    efg=num(p.get("effectiveFieldGoalPct"))))
+                    usg=num(p.get("usage")), ts=frac(p.get("trueShootingPct")),
+                    efg=frac(p.get("effectiveFieldGoalPct"))))
 
     # ---- polls ----
     seen = set()
@@ -364,6 +370,12 @@ def build():
                     overall=num(x.get("overall")), nba_team=x.get("draftTeam")))
 
     con.commit()
+    # Scale check: these are stored as fractions; the API mixes 0-1 and 0-100 by endpoint.
+    for t, col in (("team_games", "efg"), ("team_games", "ts"), ("player_games", "efg"),
+                   ("player_seasons", "ts"), ("player_seasons", "efg"), ("player_seasons", "ft_rate")):
+        for season, avg in con.execute(f"SELECT season, AVG({col}) FROM {t} GROUP BY season"):
+            if avg is not None and not 0.15 < avg < 1.0:
+                print(f"  WARNING: {t}.{col} averages {avg:.2f} in {season}; check the API's scale")
     for t, n in con.execute("SELECT name, 0 FROM sqlite_master WHERE type='table'").fetchall():
         cnt = con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         print(f"  {t:15} {cnt:>8,}")
