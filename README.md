@@ -21,3 +21,13 @@ python3 -m http.server 8000 --directory site    # preview at http://localhost:80
 Full backfill: `--seasons 2003-2027`, then `--seasons 1949-2002 --history`.
 In-progress season: add `--refresh`.
 Free tier is 1,000 calls/month; a full modern season costs about 12 calls.
+
+## Live site
+https://ivyleaguereference.pages.dev (Cloudflare Pages, legacy Pages project; free).
+
+Publish after a rebuild:
+```
+npx wrangler pages deploy site --project-name ivyleaguereference --branch main
+```
+Do not add a `wrangler.jsonc`/`wrangler.toml` here: wrangler would treat the folder as a Worker and the deploy fails.
+Only `site/` is published; never upload `data/` (the API terms forbid mirroring raw data).
