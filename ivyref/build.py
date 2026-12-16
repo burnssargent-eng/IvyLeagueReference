@@ -19,6 +19,7 @@ from .db import DB, ROOT
 from .stats import ADV, C, Col, table
 
 OUT = ROOT / "site"
+SITE_URL = "https://ivyleaguereference.pages.dev"  # used for sitemap.xml and robots.txt
 HERE = Path(__file__).resolve().parent
 ENV = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True)
 BASE = ENV.get_template("base.html")
@@ -1387,6 +1388,27 @@ def build_home(d, season_idx):
     write("/", "Ivy League Men's Basketball Stats and History", body)
 
 
+def write_sitemap():
+    """sitemap.xml + robots.txt. URLs use Cloudflare Pages' canonical form: no .html, and
+    index.html served as its folder, so Google is never sent through a redirect."""
+    urls = []
+    for f in sorted(OUT.rglob("*.html")):
+        rel = f.relative_to(OUT).as_posix()
+        if rel.endswith("index.html"):
+            rel = rel[: -len("index.html")]
+        else:
+            rel = rel[: -len(".html")]
+        urls.append(f"{SITE_URL}/{rel}")
+    if len(urls) > 50000:
+        raise SystemExit("sitemap over 50,000 URLs: split it into a sitemap index")
+    body = "".join(f"<url><loc>{escape(u)}</loc></url>\n" for u in urls)
+    (OUT / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n")
+    print(f"sitemap: {len(urls):,} URLs")
+
+
 def main():
     if not DB.exists():
         raise SystemExit("Run python -m ivyref.db first.")
@@ -1407,6 +1429,7 @@ def main():
     print("box scores…"); build_boxscores(d)
     build_h2h(d); build_polls(d); build_draft(d); build_glossary(); build_home(d, idx)
     (OUT / "search.json").write_text(json.dumps([x for x in search if x["u"]]))
+    write_sitemap()
     n = sum(1 for _ in OUT.rglob("*.html"))
     print(f"Wrote {n:,} pages to {OUT}")
 
