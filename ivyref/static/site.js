@@ -1,7 +1,7 @@
 // Sortable tables, CSV export, table links, and site search. No dependencies.
 (function () {
   // ---------- sorting ----------
-  document.querySelectorAll("table.sortable").forEach(function (tbl) {
+  function makeSortable(tbl) {
     tbl.querySelectorAll("thead th").forEach(function (th, idx) {
       th.addEventListener("click", function () {
         var tbody = tbl.tBodies[0];
@@ -20,10 +20,15 @@
           return desc ? -c : c;
         });
         rows.forEach(function (r) { tbody.appendChild(r); });
-        if (tbl.querySelector('th[data-stat="_rk"]') === null) return;
+        var rk = tbl.querySelector('thead th[data-stat="_rk"]');
+        if (rk) {  // keep rank numbers 1..n after a re-sort
+          var ri = Array.prototype.indexOf.call(rk.parentNode.children, rk);
+          rows.forEach(function (r, i) { if (r.cells[ri]) r.cells[ri].textContent = i + 1; });
+        }
       });
     });
-  });
+  }
+  document.querySelectorAll("table.sortable").forEach(makeSortable);
 
   // ---------- CSV export ----------
   function toCSV(tbl) {
@@ -37,7 +42,7 @@
     });
     return lines.join("\n");
   }
-  document.querySelectorAll("button.csv").forEach(function (b) {
+  function bindCsv(b) {
     b.addEventListener("click", function () {
       var tbl = document.getElementById(b.getAttribute("data-for"));
       var box = document.createElement("div");
@@ -54,7 +59,9 @@
         a.click();
       };
     });
-  });
+  }
+  document.querySelectorAll("button.csv").forEach(bindCsv);
+  window.IVY = { makeSortable: makeSortable, bindCsv: bindCsv };
   document.querySelectorAll("button.share-link").forEach(function (b) {
     b.addEventListener("click", function () {
       var url = location.href.split("#")[0] + "#all_" + b.getAttribute("data-for");
