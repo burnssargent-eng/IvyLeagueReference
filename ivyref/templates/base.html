@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} | Ivy League Reference</title>
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<header id="top">
+  <div class="bar">
+    <a class="brand" href="/"><span class="mark">IL</span> Ivy League <b>Reference</b></a>
+    <div class="search"><input id="q" type="search" placeholder="Search players, schools, seasons…" autocomplete="off"><ul id="qres"></ul></div>
+  </div>
+  <nav>
+    <a href="/players/">Players</a><a href="/schools/">Schools</a><a href="/seasons/">Seasons</a>
+    <a href="/leaders/">Leaders</a><a href="/boxscores/">Box Scores</a><a href="/h2h/">Head-to-Head</a>
+    <a href="/polls/">Polls</a><a href="/draft/">NBA Draft</a><a href="/about/glossary.html">Glossary</a>
+  </nav>
+</header>
+<main>
+  {% if crumbs %}<div class="crumbs">{% for name, href in crumbs %}{% if href %}<a href="{{ href }}">{{ name }}</a>{% else %}<span>{{ name }}</span>{% endif %}{% if not loop.last %} &gt; {% endif %}{% endfor %}</div>{% endif %}
+  {{ body }}
+</main>
+<footer>
+  <p>Ivy League Reference is a personal stats site. Game, box score, roster, poll and rating data come from
+  <a href="https://collegebasketballdata.com">CollegeBasketballData.com</a>. Player statistics cover {{ player_span }};
+  earlier seasons have team results, ratings and polls only. Built {{ built }}.</p>
+  <p>Independent fan project. Not affiliated with or endorsed by the Ivy League, its member schools, the NCAA,
+  CollegeBasketballData.com or Sports Reference. Statistics are unofficial.</p>
+</footer>
+<script src="/static/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+data/
+site/
+.env
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
