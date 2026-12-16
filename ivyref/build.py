@@ -1388,6 +1388,75 @@ def build_home(d, season_idx):
     write("/", "Ivy League Men's Basketball Stats and History", body)
 
 
+# ---------------------------------------------------------------- player season finder
+
+FINDER_COLS = ["name", "url", "school", "abbr", "team_url", "season", "cls", "pos",
+               "g", "gs", "mp_pg", "pts_pg", "trb_pg", "orb_pg", "drb_pg", "ast_pg", "stl_pg", "blk_pg",
+               "tov_pg", "pf_pg", "fga_pg", "fg3_pg", "fg3a_pg", "fta_pg", "fg_pct", "fg2_pct", "fg3_pct",
+               "ft_pct", "efg", "ts", "usg", "ortg", "drtg", "ws", "ws40", "pts", "trb", "ast", "fg3", "mp"]
+
+
+def build_finder(d):
+    """Write /data/player-seasons.json (computed stats only, never raw API responses) and /finder/."""
+    rows = []
+    for r in d.pseasons:
+        if not d.is_ivy(r["team_id"], r["season"]) or not r["g"]:
+            continue
+        p = d.players.get(r["player_id"], {})
+        t = d.teams.get(r["team_id"], {})
+        roster = next((x for x in d.roster_by_player.get(r["player_id"], [])
+                       if x["season"] == r["season"] and x["team_id"] == r["team_id"]), {})
+        pg = lambda k: None if r.get(k) is None else round(r[k] / r["g"], 2)  # noqa: E731
+        rnd = lambda v, n=3: None if v is None else round(v, n)  # noqa: E731
+        vals = dict(
+            name=p.get("name") or r["name"], url=d.player_url(r["player_id"]), school=t.get("school"),
+            abbr=t.get("abbreviation"), team_url=d.team_url(r["team_id"], r["season"]), season=r["season"],
+            cls=roster.get("class"), pos=roster.get("position") or r.get("position"),
+            g=r["g"], gs=r["gs"], mp_pg=pg("mp"), pts_pg=pg("pts"), trb_pg=pg("trb"), orb_pg=pg("orb"),
+            drb_pg=pg("drb"), ast_pg=pg("ast"), stl_pg=pg("stl"), blk_pg=pg("blk"), tov_pg=pg("tov"),
+            pf_pg=pg("pf"), fga_pg=pg("fga"), fg3_pg=pg("fg3"), fg3a_pg=pg("fg3a"), fta_pg=pg("fta"),
+            fg_pct=rnd(r.get("fg_pct")), fg2_pct=rnd(r.get("fg2_pct")), fg3_pct=rnd(r.get("fg3_pct")),
+            ft_pct=rnd(r.get("ft_pct")), efg=rnd(r.get("efg")), ts=rnd(r.get("ts")), usg=rnd(r.get("usg"), 1),
+            ortg=rnd(r.get("ortg"), 1), drtg=rnd(r.get("drtg"), 1), ws=rnd(r.get("ws"), 2),
+            ws40=rnd(r.get("ws40"), 3), pts=r.get("pts"), trb=r.get("trb"), ast=r.get("ast"),
+            fg3=r.get("fg3"), mp=r.get("mp"))
+        rows.append([vals[c] for c in FINDER_COLS])
+    (OUT / "data").mkdir(exist_ok=True)
+    (OUT / "data" / "player-seasons.json").write_text(
+        json.dumps({"cols": FINDER_COLS, "rows": rows}, separators=(",", ":")))
+    schools = sorted(d.teams[t]["school"] for t in d.ivy_ids if t in d.teams)
+    seasons = sorted({r[FINDER_COLS.index("season")] for r in rows})
+    opt = lambda vals, sel=None: "".join(  # noqa: E731
+        f'<option value="{escape(str(v))}"{" selected" if v == sel else ""}>{escape(str(lab))}</option>'
+        for v, lab in vals)
+    season_opts = [(s, label(s)) for s in seasons]
+    body = h1("Player Season Finder", f"Find Ivy League player-seasons ({label(seasons[0])} to {label(seasons[-1])}) "
+              "that meet every condition you set.") if seasons else h1("Player Season Finder")
+    body += f"""
+<form id="finder" class="finder" autocomplete="off">
+  <fieldset><legend>Statistical conditions (all must be true)</legend>
+    <div id="conds"></div>
+    <button type="button" id="addcond" class="btn-link">+ Add condition</button>
+    <p class="note">Percentages: type .550 or 55. Per-game stats are averages. Add a minimum like FGA/G &ge; 5
+    to keep small samples out of percentage searches.</p>
+  </fieldset>
+  <fieldset><legend>Filters</legend>
+    <label>From <select name="from">{opt(season_opts, seasons[0] if seasons else None)}</select></label>
+    <label>To <select name="to">{opt(season_opts, seasons[-1] if seasons else None)}</select></label>
+    <label>School <select name="school"><option value="">Any</option>{opt([(s, s) for s in schools])}</select></label>
+    <label>Class <select name="cls"><option value="">Any</option>{opt([(c, c) for c in ("FR", "SO", "JR", "SR", "GR")])}</select></label>
+    <label>Position <select name="pos"><option value="">Any</option>{opt([(p, p) for p in ("Guard", "Forward", "Center")])}</select></label>
+    <label>Min games <input name="ming" type="number" min="0" value="10" style="width:4em"></label>
+  </fieldset>
+  <p><button type="submit" class="btn">Find players</button> <button type="button" id="reset" class="btn-link">Reset</button>
+  <span id="status" class="note"></span></p>
+</form>
+<div id="results"></div>
+<script src="/static/finder.js"></script>"""
+    write("/finder/", "Player Season Finder", body, [("Home", "/"), ("Finder", None)])
+    return len(rows)
+
+
 def write_sitemap():
     """sitemap.xml + robots.txt. URLs use Cloudflare Pages' canonical form: no .html, and
     index.html served as its folder, so Google is never sent through a redirect."""
@@ -1421,13 +1490,14 @@ def main():
     global PLAYER_SPAN
     ps_seasons = sorted({r["season"] for r in d.pseasons})
     PLAYER_SPAN = f"{label(ps_seasons[0])} onward" if ps_seasons else "no seasons yet"
-    search = []
+    search = [{"n": "Player Season Finder", "u": "/finder/", "d": "Tool"}]
     print("players…"); search += build_players(d)
     print("schools…"); search += build_schools(d)
     print("seasons…"); s_search, idx = build_seasons(d); search += s_search
     print("leaders…"); build_leaders(d)
     print("box scores…"); build_boxscores(d)
     build_h2h(d); build_polls(d); build_draft(d); build_glossary(); build_home(d, idx)
+    print(f"finder: {build_finder(d):,} player-seasons")
     (OUT / "search.json").write_text(json.dumps([x for x in search if x["u"]]))
     write_sitemap()
     n = sum(1 for _ in OUT.rglob("*.html"))
